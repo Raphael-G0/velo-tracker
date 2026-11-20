@@ -1,0 +1,23 @@
+cat > .gitignore << 'EOF'
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Environnement virtuel
+.venv/
+.env
+
+# Données collectées
+*.csv
+data/
+
+# Outils
+.pytest_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
+EOF
