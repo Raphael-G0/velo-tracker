@@ -53,12 +53,15 @@ class QueryRow:
 
 @dataclass
 class QueryResult:
+    """Résultat complet d'une requête, prêt à être affiché."""
+
     metrics: tuple[str, ...]
     by: str | None
     rows: list[QueryRow]
     snapshots: int
     periods_used: list[int]
     interrupted: bool = False
+    station_id: str | None = None
 
 
 @dataclass
@@ -72,6 +75,7 @@ class _Accumulator:
     timestamps: set[datetime] = field(default_factory=set)
 
     def add(self, reading: Reading) -> None:
+        """Ajoute une ligne de l'historique au groupe."""
         status = reading.status
         self.lines += 1
         self.bikes += status.bikes
@@ -83,6 +87,7 @@ class _Accumulator:
             self.full += status.docks == 0
 
     def metric(self, name: str) -> float | None:
+        """Valeur d'une métrique (``None`` si elle n'est pas définie sur ce groupe)."""
         if name == "avg_bikes":
             return self.bikes / self.lines
         if name == "avg_docks":
@@ -146,6 +151,7 @@ def run_query(
     period_cache: dict[datetime, int | None] = {}
 
     def period_number(moment: datetime) -> int | None:
+        """Numéro de la période d'un relevé (mis en cache)."""
         if moment not in period_cache:
             found = find_period(periods, moment)
             period_cache[moment] = found.number if found else None
@@ -199,4 +205,5 @@ def run_query(
         snapshots=len(all_timestamps),
         periods_used=used,
         interrupted=len(used) > 1,
+        station_id=selection.station_id,
     )

@@ -24,6 +24,9 @@ from velo.models import Snapshot, Station, StationStatus
 
 logger = logging.getLogger(__name__)
 
+# Stations affichées au plus par type d'alerte (la commande ``alerts`` les montre toutes).
+DASHBOARD_ALERT_LIMIT = 8
+
 
 class DashboardState:
     """Dernières données connues et prochaine mise à jour."""
@@ -112,6 +115,7 @@ class DashboardState:
                 self.snapshot.timestamp,
                 compute_alerts(statuses, self.low_bikes, self.low_docks),
                 self.names,
+                limit=DASHBOARD_ALERT_LIMIT,
             ),
         ]
         return Group(*blocks)

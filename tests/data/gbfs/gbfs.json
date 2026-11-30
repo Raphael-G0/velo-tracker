@@ -1,0 +1,27 @@
+{
+  "ttl": 0,
+  "version": "2.3",
+  "data": {
+    "en": {
+      "feeds": [
+        {
+          "name": "station_information",
+          "url": "https://exemple.test/gbfs/station_information.json"
+        },
+        {
+          "name": "system_information",
+          "url": "https://exemple.test/gbfs/system_information.json"
+        },
+        {
+          "name": "station_status",
+          "url": "https://exemple.test/gbfs/station_status.json"
+        },
+        {
+          "name": "vehicle_types",
+          "url": "https://exemple.test/gbfs/vehicle_types.json"
+        }
+      ]
+    }
+  },
+  "last_updated": 1796057100
+}

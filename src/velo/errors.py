@@ -1,3 +1,6 @@
+"""Erreurs prévues : ``main`` les affiche sans trace et rend un code non nul."""
+
+
 class VeloError(Exception):
     """Erreur dont le message est destiné à l'utilisateur."""
 

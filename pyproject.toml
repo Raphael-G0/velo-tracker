@@ -1,11 +1,11 @@
 [project]
 name = "velo"
 version = "0.1.0"
-description = "Add your description here"
+description = "Suivi en temps réel et historique du réseau V'Lille (GBFS)"
 readme = "README.md"
 authors = [
-    { name = "Raphael-G0", email = "raph59.gosse@gmail.com" }
-    { name = "estebanppr", email = "" }
+    { name = "Raphael-G0", email = "raph59.gosse@gmail.com" },
+    { name = "estebanppr", email = "" },
     { name = "thomasroger247", email = "" }
 ]
 requires-python = ">=3.11"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-velo = "velo:main"
+velo = "velo.main:main"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]

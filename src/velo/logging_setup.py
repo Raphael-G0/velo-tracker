@@ -26,6 +26,7 @@ class _ConsoleFormatter(logging.Formatter):
     """Messages lisibles : « Avertissement : ... », « Erreur : ... »."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Préfixe le message par son niveau en français (sauf pour INFO)."""
         message = record.getMessage()
         label = _LABELS.get(record.levelno)
         return f"{label} : {message}" if label else message

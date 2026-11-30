@@ -23,6 +23,7 @@ class Period:
 
     @property
     def duration(self) -> timedelta:
+        """Temps écoulé entre le premier et le dernier relevé."""
         return self.end - self.start
 
 

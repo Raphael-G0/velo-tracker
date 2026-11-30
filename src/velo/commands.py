@@ -18,13 +18,14 @@ from velo.display import (
     render_favorites,
     render_history,
     render_query,
+    render_station,
     render_stations,
     render_status,
 )
 from velo.errors import DataError, NoDataError, VeloError
 from velo.gbfs import GbfsClient
 from velo.logging_setup import LOG_FILE_NAME, quiet_console, setup_logging
-from velo.models import Station
+from velo.models import Station, StationStatus
 from velo.parsing import (
     parse_date,
     parse_datetime,
@@ -62,12 +63,23 @@ def _load_stations(store: NetworkStore, config: Config) -> dict[str, Station]:
     return stations
 
 
+def _thresholds(args: argparse.Namespace, config: Config) -> tuple[int, int]:
+    """Seuils « presque vide » et « presque pleine » : option de la commande, sinon config."""
+    low_bikes = getattr(args, "low_bikes", None)
+    low_docks = getattr(args, "low_docks", None)
+    return (
+        low_bikes if low_bikes is not None else config.low_bikes,
+        low_docks if low_docks is not None else config.low_docks,
+    )
+
+
 def _periods(store: NetworkStore, config: Config) -> list[Period]:
     return detect_periods(store.read_timestamps(), max_gap(config.interval_seconds))
 
 
 # --------------------------------------------------------------------------- init / refresh
 def cmd_init(args: argparse.Namespace, _config: Config | None) -> int:
+    """``velo init`` : configuration, dossier de données, premiers téléchargements."""
     path = config_path()
     if write_default_config(path, force=args.force):
         console.print(f"Configuration créée : {path}")
@@ -100,6 +112,7 @@ def cmd_init(args: argparse.Namespace, _config: Config | None) -> int:
 
 
 def cmd_refresh(_args: argparse.Namespace, config: Config) -> int:
+    """``velo refresh`` : retélécharge les trois fichiers qui changent rarement."""
     store, client = _open(config)
     store.save_static(client.download_static())
     count = len(store.load_stations())
@@ -111,6 +124,7 @@ def cmd_refresh(_args: argparse.Namespace, config: Config) -> int:
 
 # --------------------------------------------------------------------------- temps réel
 def cmd_status(_args: argparse.Namespace, config: Config) -> int:
+    """``velo status`` : résumé de l'état du réseau en temps réel."""
     store, client = _open(config)
     _load_stations(store, config)
     snapshot = client.fetch_snapshot()
@@ -120,8 +134,23 @@ def cmd_status(_args: argparse.Namespace, config: Config) -> int:
 
 
 def cmd_station(args: argparse.Namespace, config: Config) -> int:
-    store, _ = _open(config)
+    """``velo station search|list|show`` : chercher, lister ou consulter des stations."""
+    store, client = _open(config)
     stations = _load_stations(store, config)
+    if args.action == "show":
+        station = stations.get(args.station_id)
+        if station is None:
+            raise VeloError(
+                f"Identifiant inconnu : {args.station_id} "
+                "(cherchez-le avec « velo station search <texte> »)."
+            )
+        snapshot = client.fetch_snapshot()
+        status = next(
+            (s for s in snapshot.statuses if s.station_id == station.station_id), None
+        )
+        low_bikes, low_docks = _thresholds(args, config)
+        console.print(render_station(station, status, snapshot.timestamp, low_bikes, low_docks))
+        return 0
     if args.action == "list":
         ordered = sorted(stations.values(), key=lambda s: id_sort_key(s.station_id))
         console.print(render_stations(ordered))
@@ -135,8 +164,9 @@ def cmd_station(args: argparse.Namespace, config: Config) -> int:
 
 
 def _favorite_entries(
-    favorites: list[str], stations: dict[str, Station], by_id: dict
+    favorites: list[str], stations: dict[str, Station], by_id: dict[str, StationStatus]
 ) -> list[FavoriteEntry]:
+    """Lignes de la table des favoris, dans l'ordre où ils ont été ajoutés."""
     return [
         FavoriteEntry(
             station_id,
@@ -148,6 +178,7 @@ def _favorite_entries(
 
 
 def cmd_favorites(args: argparse.Namespace, config: Config) -> int:
+    """``velo favorites [add|remove <id>]`` : état et gestion des favoris."""
     store, client = _open(config)
     stations = _load_stations(store, config)
     favorites = store.load_favorites()
@@ -192,13 +223,13 @@ def cmd_favorites(args: argparse.Namespace, config: Config) -> int:
     snapshot = client.fetch_snapshot()
     by_id = {status.station_id: status for status in snapshot.statuses}
     entries = _favorite_entries(favorites, stations, by_id)
-    console.print(render_favorites(entries, config.low_bikes, config.low_docks))
+    console.print(render_favorites(entries, *_thresholds(args, config)))
     return 0
 
 
 def cmd_alerts(args: argparse.Namespace, config: Config) -> int:
-    low_bikes = args.low_bikes if args.low_bikes is not None else config.low_bikes
-    low_docks = args.low_docks if args.low_docks is not None else config.low_docks
+    """``velo alerts`` : stations hors service, vides ou pleines (ou presque)."""
+    low_bikes, low_docks = _thresholds(args, config)
     store, client = _open(config)
     stations = _load_stations(store, config)
     snapshot = client.fetch_snapshot()
@@ -209,15 +240,17 @@ def cmd_alerts(args: argparse.Namespace, config: Config) -> int:
 
 
 def cmd_dashboard(args: argparse.Namespace, config: Config) -> int:
+    """``velo dashboard`` : tableau de bord mis à jour jusqu'à Ctrl+C."""
     refresh = args.refresh if args.refresh is not None else config.dashboard_refresh_seconds
+    low_bikes, low_docks = _thresholds(args, config)
     store, client = _open(config)
     stations = _load_stations(store, config)
     state = DashboardState(
         network=config.network_name,
         stations=stations,
         favorites=store.load_favorites(),
-        low_bikes=config.low_bikes,
-        low_docks=config.low_docks,
+        low_bikes=low_bikes,
+        low_docks=low_docks,
         fetch=client.fetch_snapshot,
         refresh_seconds=refresh,
     )
@@ -235,6 +268,7 @@ def cmd_dashboard(args: argparse.Namespace, config: Config) -> int:
 
 # --------------------------------------------------------------------------- historique
 def cmd_collect(args: argparse.Namespace, config: Config) -> int:
+    """``velo collect`` : enregistre des relevés à intervalle régulier, puis un bilan."""
     interval = args.interval if args.interval is not None else config.interval_seconds
     now = _now()
     deadline: datetime | None = None
@@ -271,6 +305,7 @@ def cmd_collect(args: argparse.Namespace, config: Config) -> int:
 
 
 def cmd_history(args: argparse.Namespace, config: Config) -> int:
+    """``velo history`` : périodes de collecte enregistrées."""
     store, _ = _open(config)
     first = parse_date(args.date_from) if args.date_from else None
     last = parse_date(args.date_to) if args.date_to else None
@@ -290,6 +325,7 @@ def cmd_history(args: argparse.Namespace, config: Config) -> int:
 
 
 def _build_selection(args: argparse.Namespace) -> Selection:
+    """Traduit les options de sélection de ``velo query`` en ``Selection``."""
     if args.period and (args.date or args.date_from or args.date_to):
         raise VeloError("--period ne peut pas être combiné avec --date, --from ou --to.")
     if args.date and (args.date_from or args.date_to):
@@ -310,6 +346,7 @@ def _build_selection(args: argparse.Namespace) -> Selection:
 
 
 def cmd_query(args: argparse.Namespace, config: Config) -> int:
+    """``velo query`` : analyse de l'historique (sélection, métriques, regroupement)."""
     selection = _build_selection(args)
     metrics = tuple(dict.fromkeys(args.metric))
     store, _ = _open(config)

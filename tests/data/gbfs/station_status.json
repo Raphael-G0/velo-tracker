@@ -1,0 +1,84 @@
+{
+  "ttl": 0,
+  "version": "2.3",
+  "data": {
+    "stations": [
+      {
+        "station_id": "2",
+        "num_bikes_available": 11,
+        "vehicle_types_available": [
+          {
+            "count": 11,
+            "vehicle_type_id": "bike"
+          }
+        ],
+        "num_docks_available": 20,
+        "is_installed": true,
+        "is_renting": true,
+        "is_returning": true,
+        "last_reported": 1796056971
+      },
+      {
+        "station_id": "3",
+        "num_bikes_available": 3,
+        "vehicle_types_available": [
+          {
+            "count": 3,
+            "vehicle_type_id": "bike"
+          }
+        ],
+        "num_docks_available": 15,
+        "is_installed": true,
+        "is_renting": true,
+        "is_returning": true,
+        "last_reported": 1796057081
+      },
+      {
+        "station_id": "10",
+        "num_bikes_available": 32,
+        "vehicle_types_available": [
+          {
+            "count": 32,
+            "vehicle_type_id": "bike"
+          }
+        ],
+        "num_docks_available": 0,
+        "is_installed": true,
+        "is_renting": true,
+        "is_returning": true,
+        "last_reported": 1796057075
+      },
+      {
+        "station_id": "19",
+        "num_bikes_available": 0,
+        "vehicle_types_available": [
+          {
+            "count": 0,
+            "vehicle_type_id": "bike"
+          }
+        ],
+        "num_docks_available": 24,
+        "is_installed": true,
+        "is_renting": true,
+        "is_returning": true,
+        "last_reported": 1796057058
+      },
+      {
+        "station_id": "72",
+        "num_bikes_available": 4,
+        "vehicle_types_available": [
+          {
+            "count": 4,
+            "vehicle_type_id": "bike"
+          }
+        ],
+        "num_docks_available": 14,
+        "is_installed": true,
+        "is_renting": false,
+        "is_returning": false,
+        "last_reported": 1796056772
+      }
+    ]
+  },
+  "last_updated": 1796057104
+}

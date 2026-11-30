@@ -1,0 +1,5 @@
+timestamp,station_id,bikes,docks,is_installed,is_renting,is_returning,last_reported
+2026-11-07T14:00:00+01:00,10,10,22,true,true,true,2026-11-07T13:59:00+01:00
+2026-11-07T14:00:00+01:00,19,24,0,true,true,true,2026-11-07T13:50:00+01:00
+2026-11-07T14:02:00+01:00,10,12,20,true,true,true,2026-11-07T14:01:00+01:00
+2026-11-07T14:02:00+01:00,19,24,0,true,true,true,2026-11-07T13:50:00+01:00

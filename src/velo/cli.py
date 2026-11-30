@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 
 from velo import __version__, commands
 from velo.config import MIN_INTERVAL_SECONDS
 from velo.query import GROUPS, METRICS
 
 
-def _integer(minimum: int, label: str):
+def _integer(minimum: int, label: str) -> Callable[[str], int]:
     """Fabrique un type argparse : entier supérieur ou égal à ``minimum``."""
 
     def convert(text: str) -> int:
+        """Convertit le texte saisi ou explique pourquoi il est refusé."""
         try:
             value = int(text)
         except ValueError:
@@ -22,6 +24,15 @@ def _integer(minimum: int, label: str):
         return value
 
     return convert
+
+
+def _add_thresholds(parser: argparse.ArgumentParser) -> None:
+    """Options qui remplacent les seuils d'alerte de la configuration."""
+    parser.add_argument("--low-bikes", type=_integer(0, "--low-bikes"), metavar="N",
+                        help="seuil de vélos pour « presque vide » (défaut : configuration)")
+    parser.add_argument("--low-docks", type=_integer(0, "--low-docks"), metavar="N",
+                        help="seuil de places libres pour « presque pleine » "
+                        "(défaut : configuration)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +45,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"velo {__version__}")
     sub = parser.add_subparsers(dest="command", required=True, metavar="commande")
 
-    def add(name: str, handler, help_text: str, needs_config: bool = True) -> argparse.ArgumentParser:
+    def add(
+        name: str, handler: Callable[..., int], help_text: str, needs_config: bool = True
+    ) -> argparse.ArgumentParser:
+        """Déclare une sous-commande et la fonction qui l'exécute."""
         command = sub.add_parser(name, help=help_text, description=help_text)
         command.set_defaults(handler=handler, needs_config=needs_config)
         return command
@@ -53,8 +67,12 @@ def build_parser() -> argparse.ArgumentParser:
     search = station_sub.add_parser("search", help="chercher une station par son nom")
     search.add_argument("text", help="texte (expression régulière) à chercher dans le nom")
     station_sub.add_parser("list", help="lister toutes les stations")
+    show = station_sub.add_parser("show", help="consulter une station : état en temps réel")
+    show.add_argument("station_id", metavar="id")
+    _add_thresholds(show)
 
     favorites = add("favorites", commands.cmd_favorites, "Afficher et gérer les stations favorites")
+    _add_thresholds(favorites)
     fav_sub = favorites.add_subparsers(dest="action", metavar="action")
     fav_add = fav_sub.add_parser("add", help="ajouter une station aux favoris")
     fav_add.add_argument("station_id", metavar="id")
@@ -63,15 +81,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     alerts = add("alerts", commands.cmd_alerts,
                  "Stations vides, presque vides, pleines, presque pleines ou hors service")
-    alerts.add_argument("--low-bikes", type=_integer(0, "--low-bikes"), metavar="N",
-                        help="seuil de vélos pour « presque vide »")
-    alerts.add_argument("--low-docks", type=_integer(0, "--low-docks"), metavar="N",
-                        help="seuil de places libres pour « presque pleine »")
+    _add_thresholds(alerts)
 
     dashboard = add("dashboard", commands.cmd_dashboard,
                     "Tableau de bord du réseau, mis à jour en temps réel")
     dashboard.add_argument("--refresh", type=_integer(MIN_INTERVAL_SECONDS, "--refresh"),
                            metavar="SECONDES", help="secondes entre deux mises à jour (min. 60)")
+    _add_thresholds(dashboard)
 
     collect = add("collect", commands.cmd_collect,
                   "Enregistre l'état de toutes les stations à intervalle régulier")

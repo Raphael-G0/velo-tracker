@@ -63,10 +63,12 @@ class NetworkStore:
         self.history_dir = self.folder / "history"
 
     def ensure_folders(self) -> None:
+        """Crée le dossier du réseau et celui de l'historique s'ils n'existent pas."""
         self.history_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------ fichiers rarement modifiés
     def static_path(self, name: str) -> Path:
+        """Chemin d'un des fichiers qui changent rarement (``station_information``...)."""
         return self.folder / f"{name}.json"
 
     def save_static(self, files: dict[str, dict[str, Any]]) -> None:
@@ -85,6 +87,7 @@ class NetworkStore:
             raise DataError(f"Impossible d'écrire les fichiers du réseau : {exc}") from exc
 
     def load_static(self, name: str) -> dict[str, Any]:
+        """Relit un fichier qui change rarement ; erreur claire s'il manque."""
         path = self.static_path(name)
         try:
             content = json.loads(path.read_text(encoding="utf-8"))
@@ -113,15 +116,18 @@ class NetworkStore:
         return max(ages)
 
     def load_stations(self) -> dict[str, Station]:
+        """Stations du réseau, indexées par identifiant."""
         stations = parse_stations(self.load_static("station_information"), warn=False)
         return {station.station_id: station for station in stations}
 
     # ------------------------------------------------------------ favoris
     @property
     def favorites_path(self) -> Path:
+        """Fichier des favoris (géré par l'outil, distinct de config.yaml)."""
         return self.folder / "favorites.json"
 
     def load_favorites(self) -> list[str]:
+        """Identifiants des stations favorites, dans l'ordre d'ajout."""
         path = self.favorites_path
         if not path.exists():
             return []
@@ -137,6 +143,7 @@ class NetworkStore:
             ) from exc
 
     def save_favorites(self, favorites: list[str]) -> None:
+        """Enregistre la liste des favoris."""
         self.ensure_folders()
         try:
             self.favorites_path.write_text(
@@ -280,6 +287,7 @@ class NetworkStore:
     @staticmethod
     def _parse_row(row: list[str], index: dict[str, int]) -> Reading:
         def cell(name: str) -> str:
+            """Valeur de la colonne ``name`` dans la ligne."""
             return row[index[name]]
 
         bikes, docks = int(cell("bikes")), int(cell("docks"))
