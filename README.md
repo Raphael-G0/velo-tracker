@@ -230,14 +230,6 @@ La carte affiche l'état du réseau, les vélos disponibles et les places libres
 station. La liste permet de chercher une station par nom ou numéro et de filtrer
 celles qui ont des vélos ou des places libres.
 
-Si `interface_web.py` n'est pas encore présent sur `main`, récupérer la branche
-`interface-web` lors du premier passage :
-
-```bash
-git fetch origin
-git switch --track origin/interface-web
-```
-
 Depuis la racine du dépôt :
 
 ```bash
@@ -253,7 +245,7 @@ Si le port est occupé, ajouter `--port 8001` et ouvrir
 - **Favoris** : cliquer sur l'étoile d'une station pour l'épingler en haut de la liste.
   Cliquer de nouveau pour la retirer. Les favoris restent enregistrés dans le navigateur
   utilisé et sont distincts de ceux de la commande `velo favorites`.
-- **Données** : `interface_web.py` réutilise la configuration, les stations enregistrées
+- **Données** : `src/velo/web_server.py` réutilise la configuration, les stations enregistrées
   par `velo init` et le client GBFS. Il sert les disponibilités via `/api/stations`,
   sans écrire dans l'historique.
 - **Affichage** : le navigateur lit cette route toutes les 60 secondes par défaut
@@ -263,12 +255,15 @@ Si le port est occupé, ajouter `--port 8001` et ouvrir
   reste affiché avec un avertissement. Si le fond de carte ne charge pas, la liste
   et la recherche restent utilisables.
 
+Voir le [guide de l'interface web](docs/interface-web.md) pour le dépannage et
+l'organisation des fichiers.
+
 ## Tests et qualité
 
 ```bash
-uv run pytest                                     # tests, sans accès à internet
-uv run --no-editable python -m unittest tests_web  # tests de l'interface web
-uv run ruff check                                 # analyse statique
+uv run --no-editable pytest                  # tests, sans accès à internet
+uv run --no-editable pytest tests/test_web.py # tests de l'interface web uniquement
+uv run ruff check                            # analyse statique
 ```
 
 Les tests n'appellent jamais le vrai serveur : `requests.Session.get` est remplacé par une

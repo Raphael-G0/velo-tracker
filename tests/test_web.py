@@ -1,21 +1,23 @@
-"""Tests autonomes : uv run --no-editable python -m unittest tests_web."""
+"""Tests du serveur web local."""
 import base64
 import hashlib
 import json
 import re
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import ThreadingHTTPServer
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
-from unittest.mock import patch
 
 from velo.errors import NetworkError
 from velo.models import Snapshot, Station, StationStatus
-from interface_web import Network, handler
+from velo.web_server import Network, handler
+
+ASSET_ROOT = Path(__file__).resolve().parents[1] / "web"
 
 
 class WebTests(unittest.TestCase):
@@ -25,7 +27,7 @@ class WebTests(unittest.TestCase):
                     "43": Station("43", "Gare", 50.64, 3.07, 15)}
         statuses = (StationStatus("42", 10, 0, True, True, True),
                     StationStatus("43", 0, 15, False, False, False))
-        self.raw = Snapshot(datetime.now(timezone.utc), statuses)
+        self.raw = Snapshot(datetime.now(UTC), statuses)
         self.store = SimpleNamespace(load_stations=lambda: stations)
         self.client = SimpleNamespace(fetch_snapshot=lambda: self.raw)
         self.net = Network(cfg, self.store, self.client)
@@ -49,23 +51,23 @@ class WebTests(unittest.TestCase):
             self.assertEqual(before["stations"], after["stations"])
 
     def test_leaflet_is_served_with_correct_type_and_integrity(self):
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net)) as server:
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net, ASSET_ROOT)) as server:
             t = threading.Thread(target=server.serve_forever)
             t.start()
             base = f"http://127.0.0.1:{server.server_port}"
             try:
                 with urlopen(base + "/", timeout=4) as response:
                     html = response.read().decode()
+                read_bytes = Path.read_bytes
+
+                def windows_bytes(asset):
+                    return read_bytes(asset).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
                 for name, mime in (("leaflet.js", "text/javascript"), ("leaflet.css", "text/css")):
                     path = "/vendor/leaflet/" + name
                     match = re.search(re.escape(path) + r'"\s+integrity="sha256-([^"]+)"', html)
                     self.assertIsNotNone(match, path)
                     digest = match.group(1)
-                    read_bytes = Path.read_bytes
-
-                    def windows_bytes(asset):
-                        return read_bytes(asset).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-
                     for crlf in (False, True):
                         with self.subTest(asset=name, crlf=crlf), patch.object(
                             Path, "read_bytes", windows_bytes if crlf else read_bytes
@@ -77,7 +79,7 @@ class WebTests(unittest.TestCase):
                 t.join()
 
     def test_http_and_file_allowlist(self):
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net)) as server:
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net, ASSET_ROOT)) as server:
             t = threading.Thread(target=server.serve_forever)
             t.start()
             base = f"http://127.0.0.1:{server.server_port}"
