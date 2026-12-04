@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 import threading
 import unittest
 from datetime import datetime, timezone
@@ -53,11 +54,13 @@ class WebTests(unittest.TestCase):
             t.start()
             base = f"http://127.0.0.1:{server.server_port}"
             try:
-                for name, mime, digest in (
-                    ("leaflet.js", "text/javascript", "20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="),
-                    ("leaflet.css", "text/css", "p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="),
-                ):
+                with urlopen(base + "/", timeout=4) as response:
+                    html = response.read().decode()
+                for name, mime in (("leaflet.js", "text/javascript"), ("leaflet.css", "text/css")):
                     path = "/vendor/leaflet/" + name
+                    match = re.search(re.escape(path) + r'"\s+integrity="sha256-([^"]+)"', html)
+                    self.assertIsNotNone(match, path)
+                    digest = match.group(1)
                     read_bytes = Path.read_bytes
 
                     def windows_bytes(asset):
