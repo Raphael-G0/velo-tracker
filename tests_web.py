@@ -1,10 +1,13 @@
 """Tests autonomes : uv run --no-editable python -m unittest tests_web."""
+import base64
+import hashlib
 import json
 import threading
 import unittest
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from unittest.mock import patch
@@ -43,6 +46,32 @@ class WebTests(unittest.TestCase):
             after = self.net.snapshot()
             self.assertTrue(after["stale"])
             self.assertEqual(before["stations"], after["stations"])
+
+    def test_leaflet_is_served_with_correct_type_and_integrity(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net)) as server:
+            t = threading.Thread(target=server.serve_forever)
+            t.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                for name, mime, digest in (
+                    ("leaflet.js", "text/javascript", "20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="),
+                    ("leaflet.css", "text/css", "p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="),
+                ):
+                    path = "/vendor/leaflet/" + name
+                    read_bytes = Path.read_bytes
+
+                    def windows_bytes(asset):
+                        return read_bytes(asset).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+                    for crlf in (False, True):
+                        with self.subTest(asset=name, crlf=crlf), patch.object(
+                            Path, "read_bytes", windows_bytes if crlf else read_bytes
+                        ), urlopen(base + path, timeout=4) as response:
+                            self.assertEqual(response.headers.get_content_type(), mime)
+                            self.assertEqual(base64.b64encode(hashlib.sha256(response.read()).digest()).decode(), digest)
+            finally:
+                server.shutdown()
+                t.join()
 
     def test_http_and_file_allowlist(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net)) as server:

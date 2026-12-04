@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import mimetypes
 import threading
 import time
 from http import HTTPStatus
@@ -26,6 +25,13 @@ for filename in (
 ):
     path = f"vendor/leaflet/{filename}"
     ASSETS[f"/{path}"] = path
+# Avoid platform-dependent MIME guesses (notably the Windows registry).
+ASSET_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".png": "image/png",
+}
 LABELS = {
     "hors service": "closed", "vide": "empty", "presque vide": "low",
     "pleine": "full", "presque pleine": "near-full", "": "available",
@@ -103,8 +109,12 @@ def handler(network):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             asset = ROOT / ASSETS[path]
-            mime = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
-            self.reply(HTTPStatus.OK, asset.read_bytes(), mime + ("; charset=utf-8" if not mime.startswith("image/") else ""))
+            data = asset.read_bytes()
+            # Existing Windows checkouts may still have CRLF in the vendored
+            # files, which would invalidate the browser's integrity hashes.
+            if path in {"/vendor/leaflet/leaflet.js", "/vendor/leaflet/leaflet.css"}:
+                data = data.replace(b"\r\n", b"\n")
+            self.reply(HTTPStatus.OK, data, ASSET_TYPES[asset.suffix])
 
         def reply(self, status, data, mime):
             self.send_response(status)
