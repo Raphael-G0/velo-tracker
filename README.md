@@ -250,6 +250,9 @@ Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000) dans un navigateur. Le ser
 Si le port est occupé, ajouter `--port 8001` et ouvrir
 [http://127.0.0.1:8001](http://127.0.0.1:8001).
 
+- **Favoris** : cliquer sur l'étoile d'une station pour l'épingler en haut de la liste.
+  Cliquer de nouveau pour la retirer. Les favoris restent enregistrés dans le navigateur
+  utilisé et sont distincts de ceux de la commande `velo favorites`.
 - **Données** : `interface_web.py` réutilise la configuration, les stations enregistrées
   par `velo init` et le client GBFS. Il sert les disponibilités via `/api/stations`,
   sans écrire dans l'historique.
