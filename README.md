@@ -2,7 +2,8 @@
 
 Outil en ligne de commande qui suit en temps réel le réseau de vélos en libre-service
 **V'Lille** (Lille), enregistre son historique en CSV et l'analyse. Les données viennent
-du flux ouvert au standard [GBFS](https://gbfs.org/) publié par Ilévia.
+du flux ouvert au standard [GBFS](https://gbfs.org/) publié par Ilévia. Une
+[interface web locale](#interface-web) affiche aussi les disponibilités sur une carte.
 
 Projet du module « Langage Interprété », ISEN Lille.
 Auteurs : Raphael-G0, estebanppr, thomasroger247.
@@ -223,16 +224,53 @@ d'erreur réseau, les dernières données restent affichées avec un message.
 
 ## Fonctionnalités avancées
 
-Aucune pour l'instant.
+### Interface web
+
+La carte affiche l'état du réseau, les vélos disponibles et les places libres par
+station. La liste permet de chercher une station par nom ou numéro et de filtrer
+celles qui ont des vélos ou des places libres.
+
+Si `interface_web.py` n'est pas encore présent sur `main`, récupérer la branche
+`interface-web` lors du premier passage :
+
+```bash
+git fetch origin
+git switch --track origin/interface-web
+```
+
+Depuis la racine du dépôt :
+
+```bash
+uv run --no-editable velo init  # uniquement si velo init n'a jamais été lancé
+uv run --no-editable interface_web.py
+```
+
+Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000) dans un navigateur. Le serveur
+écoute seulement sur cet ordinateur ; garder le terminal ouvert (Ctrl+C pour quitter).
+Si le port est occupé, ajouter `--port 8001` et ouvrir
+[http://127.0.0.1:8001](http://127.0.0.1:8001).
+
+- **Données** : `interface_web.py` réutilise la configuration, les stations enregistrées
+  par `velo init` et le client GBFS. Il sert les disponibilités via `/api/stations`,
+  sans écrire dans l'historique.
+- **Affichage** : le navigateur lit cette route toutes les 60 secondes par défaut
+  (`dashboard.refresh_seconds`). Le bouton ↻ demande une mise à jour sans recharger
+  la page. Leaflet affiche les stations sur le fond de carte OpenStreetMap.
+- **Coupure réseau** : si le flux Ilévia ne répond plus, le dernier relevé disponible
+  reste affiché avec un avertissement. Si le fond de carte ne charge pas, la liste
+  et la recherche restent utilisables.
 
 ## Tests et qualité
 
 ```bash
-uv run pytest          # tests, sans accès à internet
-uv run ruff check      # analyse statique
+uv run pytest                                     # tests, sans accès à internet
+uv run --no-editable python -m unittest tests_web  # tests de l'interface web
+uv run ruff check                                 # analyse statique
 ```
 
 Les tests n'appellent jamais le vrai serveur : `requests.Session.get` est remplacé par une
 API simulée qui sert un extrait réel des flux V'Lille (`tests/data/gbfs/`, 5 stations). Les
 analyses d'historique s'appuient sur de petits CSV écrits à la main (`tests/data/history/`),
 dont les résultats attendus se calculent sur papier (voir `tests/data/README.md`).
+Les tests web utilisent un relevé simulé et un serveur local pour vérifier les routes
+HTTP, la conservation du dernier relevé et le chargement des fichiers de la carte.

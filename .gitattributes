@@ -1,0 +1,3 @@
+# Keep vendored Leaflet bytes unchanged for browser integrity checks.
+/web/vendor/leaflet/leaflet.js -text
+/web/vendor/leaflet/leaflet.css -text
