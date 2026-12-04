@@ -11,6 +11,31 @@ const clock = new Intl.DateTimeFormat("fr-FR", {
 });
 let stations = [], filter = "all", selected = null, map, layer, markers = new Map(), listButtons = new Map();
 let busy = false, timer, first = true;
+const favoriteKey = "velo-tracker:favorites:v1";
+let favorites = readFavorites();
+
+function readFavorites() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
+    return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function toggleFavorite(id) {
+  const key = String(id);
+  const added = !favorites.has(key);
+  if (added) favorites.add(key);
+  else favorites.delete(key);
+  try {
+    localStorage.setItem(favoriteKey, JSON.stringify([...favorites]));
+  } catch {
+    $("favorite-notice").textContent = "Le navigateur bloque la sauvegarde. Les favoris restent disponibles pour cet onglet seulement.";
+    $("favorite-notice").hidden = false;
+  }
+  draw(true, added);
+}
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -68,46 +93,74 @@ function showSelection(row, pan) {
   if (pan && map && markers.has(row.id)) map.setView(markers.get(row.id).getLatLng(), Math.max(15, map.getZoom()));
 }
 
-function draw() {
+function draw(listOnly = false, revealFavorite = false) {
   const rows = stations.filter(visible);
+  const pinned = [], others = [];
+  for (const row of rows) (favorites.has(String(row.id)) ? pinned : others).push(row);
   $("count").textContent = nf.format(rows.length) + (rows.length === 1 ? " station" : " stations");
   const fragment = document.createDocumentFragment();
   const previousScroll = $("results").scrollTop;
   const previousFocus = document.activeElement?.dataset.station;
-  layer?.clearLayers();
-  markers = new Map();
+  const previousStar = document.activeElement?.dataset.favorite;
+  const stars = new Map();
+  if (!listOnly) {
+    layer?.clearLayers();
+    markers = new Map();
+  }
   listButtons = new Map();
-  for (const row of rows) {
-    const item = el("li");
-    const button = el("button", null, "result");
-    const state = stateOf(row);
-    button.type = "button";
-    button.dataset.station = row.id;
-    button.setAttribute("aria-pressed", "false");
-    button.append(el("i", null, "dot " + state), el("strong", row.name),
-      el("small", row.inService ? row.bikes + " v. / " + row.docks + " pl." : "Hors service"));
-    button.setAttribute("aria-label", row.name + ", " + labels[state] +
-      (row.inService ? ", " + row.bikes + " vélos et " + row.docks + " places" : ""));
-    button.addEventListener("click", () => showSelection(row, true));
-    item.append(button);
-    fragment.append(item);
-    listButtons.set(row.id, button);
+  for (const [group, title] of [[pinned, "Favoris"], [others, pinned.length ? "Autres stations" : ""]]) {
+    if (group.length && title) {
+      const header = el("li", title, "result-heading");
+      fragment.append(header);
+    }
+    for (const row of group) {
+      const item = el("li", null, "station-row");
+      const button = el("button", null, "result");
+      const state = stateOf(row);
+      button.type = "button";
+      button.dataset.station = row.id;
+      button.setAttribute("aria-pressed", "false");
+      button.append(el("i", null, "dot " + state), el("strong", row.name),
+        el("small", row.inService ? row.bikes + " v. / " + row.docks + " pl." : "Hors service"));
+      button.setAttribute("aria-label", row.name + ", " + labels[state] +
+        (row.inService ? ", " + row.bikes + " vélos et " + row.docks + " places" : ""));
+      button.addEventListener("click", () => showSelection(row, true));
+      const key = String(row.id);
+      const isFavorite = favorites.has(key);
+      const star = el("button", isFavorite ? "★" : "☆", "favorite-button");
+      star.type = "button";
+      star.dataset.favorite = key;
+      star.setAttribute("aria-label", "Favori : " + row.name);
+      star.setAttribute("aria-pressed", String(isFavorite));
+      star.title = isFavorite ? "Retirer des favoris" : "Ajouter aux favoris";
+      star.addEventListener("click", () => toggleFavorite(key));
+      item.append(button, star);
+      fragment.append(item);
+      stars.set(key, star);
+      listButtons.set(row.id, button);
 
-    if (map && Number.isFinite(row.lat) && Number.isFinite(row.lon)) {
-      const icon = L.divIcon({className: "station-marker " + state, html: "<span></span>",
-        iconSize: [15, 15], iconAnchor: [7, 7]});
-      const marker = L.marker([row.lat, row.lon], {icon, title: button.getAttribute("aria-label"), keyboard: true});
-      marker.bindTooltip(el("span", row.name));
-      marker.on("click", () => showSelection(row, false));
-      marker.addTo(layer);
-      markers.set(row.id, marker);
+      if (!listOnly && map && Number.isFinite(row.lat) && Number.isFinite(row.lon)) {
+        const icon = L.divIcon({className: "station-marker " + state, html: "<span></span>",
+          iconSize: [15, 15], iconAnchor: [7, 7]});
+        const marker = L.marker([row.lat, row.lon], {icon, title: button.getAttribute("aria-label"), keyboard: true});
+        marker.bindTooltip(el("span", row.name));
+        marker.on("click", () => showSelection(row, false));
+        marker.addTo(layer);
+        markers.set(row.id, marker);
+      }
     }
   }
 
   if (!rows.length) fragment.append(el("li", stations.length ? "Aucune station ne correspond." : "Pas encore de données.", "empty-row"));
   $("results").replaceChildren(fragment);
-  $("results").scrollTop = previousScroll;
-  if (previousFocus) listButtons.get(previousFocus)?.focus({preventScroll: true});
+  $("results").scrollTop = revealFavorite ? 0 : previousScroll;
+  if (previousStar !== undefined) {
+    const star = stars.get(previousStar);
+    star?.focus({preventScroll: true});
+    if (listOnly && !revealFavorite) star?.scrollIntoView({block: "nearest"});
+  } else if (previousFocus !== undefined) {
+    listButtons.get(previousFocus)?.focus({preventScroll: true});
+  }
   const selectedRow = rows.find(row => row.id === selected);
   if (selectedRow) {
     showSelection(selectedRow, false);
@@ -119,7 +172,7 @@ function draw() {
     $("detail").replaceChildren(div);
   }
 
-  if (first && map && markers.size) {
+  if (!listOnly && first && map && markers.size) {
     if (markers.size > 1) map.fitBounds(L.latLngBounds([...markers.values()].map(m => m.getLatLng())), {padding: [28, 28], maxZoom: 14});
     else map.setView([...markers.values()][0].getLatLng(), 14);
     first = false;
@@ -167,7 +220,13 @@ async function refresh() {
 }
 
 $("refresh").addEventListener("click", refresh);
-$("search").addEventListener("input", draw);
+$("search").addEventListener("input", () => draw());
+window.addEventListener("storage", event => {
+  if (event.key === favoriteKey || event.key === null) {
+    favorites = readFavorites();
+    draw(true);
+  }
+});
 for (const button of document.querySelectorAll("[data-filter]")) {
   button.addEventListener("click", () => {
     filter = button.dataset.filter;
