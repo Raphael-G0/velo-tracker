@@ -144,7 +144,9 @@ def parse_snapshot(raw: Any) -> Snapshot:
     try:
         timestamp = _as_time(raw.get("last_updated"))
     except (ValueError, TypeError, OverflowError, OSError):
-        raise DataError("Flux station_status invalide : « last_updated » absent ou illisible.") from None
+        raise DataError(
+            "Flux station_status invalide : « last_updated » absent ou illisible."
+        ) from None
 
     statuses: list[StationStatus] = []
     skipped = 0

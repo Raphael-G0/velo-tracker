@@ -35,11 +35,10 @@ from velo.parsing import (
 )
 from velo.periods import Period, detect_periods, max_gap
 from velo.query import Selection, run_query
-from velo.storage import NetworkStore
+from velo.storage import MAX_FAVORITES, NetworkStore
+from velo.web_server import serve
 
 logger = logging.getLogger(__name__)
-
-MAX_FAVORITES = 10
 
 
 def _now() -> datetime:
@@ -128,8 +127,9 @@ def cmd_status(_args: argparse.Namespace, config: Config) -> int:
     store, client = _open(config)
     _load_stations(store, config)
     snapshot = client.fetch_snapshot()
-    console.print(render_status(config.network_name, snapshot.timestamp,
-                                summarize(snapshot.statuses)))
+    console.print(
+        render_status(config.network_name, snapshot.timestamp, summarize(snapshot.statuses))
+    )
     return 0
 
 
@@ -145,9 +145,7 @@ def cmd_station(args: argparse.Namespace, config: Config) -> int:
                 "(cherchez-le avec « velo station search <texte> »)."
             )
         snapshot = client.fetch_snapshot()
-        status = next(
-            (s for s in snapshot.statuses if s.station_id == station.station_id), None
-        )
+        status = next((s for s in snapshot.statuses if s.station_id == station.station_id), None)
         low_bikes, low_docks = _thresholds(args, config)
         console.print(render_station(station, status, snapshot.timestamp, low_bikes, low_docks))
         return 0
@@ -181,39 +179,23 @@ def cmd_favorites(args: argparse.Namespace, config: Config) -> int:
     """``velo favorites [add|remove <id>]`` : état et gestion des favoris."""
     store, client = _open(config)
     stations = _load_stations(store, config)
-    favorites = store.load_favorites()
 
     if args.action == "add":
-        station_id = args.station_id
-        if station_id not in stations:
-            raise VeloError(
-                f"Identifiant inconnu : {station_id} "
-                "(cherchez-le avec « velo station search <texte> »)."
-            )
-        if station_id in favorites:
-            raise VeloError(f"La station {station_id} est déjà dans les favoris.")
-        if len(favorites) >= MAX_FAVORITES:
-            raise VeloError(
-                f"Les favoris sont pleins ({MAX_FAVORITES} au maximum) : retirez-en un "
-                "avec « velo favorites remove <id> »."
-            )
-        favorites.append(station_id)
-        store.save_favorites(favorites)
+        favorites = store.add_favorite(args.station_id, stations)
         console.print(
-            f"Station {station_id} {stations[station_id].name} ajoutée aux favoris "
+            f"Station {args.station_id} {stations[args.station_id].name} ajoutée aux favoris "
             f"({len(favorites)}/{MAX_FAVORITES})."
         )
         return 0
 
     if args.action == "remove":
-        station_id = args.station_id
-        if station_id not in favorites:
-            raise VeloError(f"La station {station_id} n'est pas dans les favoris.")
-        favorites.remove(station_id)
-        store.save_favorites(favorites)
-        console.print(f"Station {station_id} retirée des favoris ({len(favorites)}/{MAX_FAVORITES}).")
+        favorites = store.remove_favorite(args.station_id)
+        console.print(
+            f"Station {args.station_id} retirée des favoris ({len(favorites)}/{MAX_FAVORITES})."
+        )
         return 0
 
+    favorites = store.load_favorites()
     if not favorites:
         console.print(
             "Aucun favori. Ajoutez-en avec « velo favorites add <id> » "
@@ -314,7 +296,8 @@ def cmd_history(args: argparse.Namespace, config: Config) -> int:
         console.print("Aucun historique enregistré : lancez « velo collect ».")
         return 0
     shown = [
-        p for p in periods
+        p
+        for p in periods
         if (first is None or p.end.date() >= first) and (last is None or p.start.date() <= last)
     ]
     if not shown:
@@ -369,4 +352,16 @@ def cmd_query(args: argparse.Namespace, config: Config) -> int:
         console.print(render_history(config.network_name, periods))
         return 1
     console.print(render_query(result, names))
+    return 0
+
+
+# --------------------------------------------------------------------------- carte web
+def cmd_web(args: argparse.Namespace, config: Config) -> int:
+    """``velo web`` : carte interactive locale, dans le navigateur."""
+    if args.port > 65535:
+        raise VeloError("Le port doit être compris entre 1 et 65535.")
+    try:
+        serve(config, args.port)
+    except KeyboardInterrupt:
+        console.print("\nCarte fermée.")
     return 0

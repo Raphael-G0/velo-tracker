@@ -92,11 +92,23 @@ def test_collect_once_then_history(initialized, capsys):
 
 
 def test_query_and_no_data(initialized, capsys):
-    shutil.copytree(HISTORY_DIR, initialized["data"] / "vlille" / "history",
-                    dirs_exist_ok=True)
+    shutil.copytree(HISTORY_DIR, initialized["data"] / "vlille" / "history", dirs_exist_ok=True)
     capsys.readouterr()
-    assert main(["query", "--metric", "avg_bikes", "empty_rate", "--date", "2026-11-02",
-                 "--hours", "7-9"]) == 0
+    assert (
+        main(
+            [
+                "query",
+                "--metric",
+                "avg_bikes",
+                "empty_rate",
+                "--date",
+                "2026-11-02",
+                "--hours",
+                "7-9",
+            ]
+        )
+        == 0
+    )
     assert "1,7" in capsys.readouterr().out
 
     assert main(["query", "--metric", "avg_bikes", "--date", "2026-11-02"]) == 0
@@ -180,3 +192,8 @@ def test_no_favorites_explains(initialized, capsys):
     capsys.readouterr()
     assert main(["favorites"]) == 0
     assert "velo favorites add" in capsys.readouterr().out
+
+
+def test_web_rejects_invalid_port(initialized, capsys):
+    assert main(["web", "--port", "70000"]) == 1
+    assert "port" in capsys.readouterr().err

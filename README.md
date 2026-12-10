@@ -71,6 +71,7 @@ uv run ruff check
 | `velo collect [--interval S] [--duration 3h \| --until "AAAA-MM-JJ HH:MM" \| --once]` | enregistre l'état de toutes les stations à intervalle régulier |
 | `velo history [--from AAAA-MM-JJ] [--to AAAA-MM-JJ]` | périodes de collecte enregistrées |
 | `velo query --metric ... [sélection] [--by ...] [--top N]` | analyse de l'historique |
+| `velo web [--port N]` | carte interactive locale dans le navigateur (Ctrl+C pour quitter) |
 
 Remplacer la configuration le temps d'une commande : `--interval` (`collect`),
 `--refresh` (`dashboard`), `--low-bikes` et `--low-docks` (`alerts`, `favorites`,
@@ -230,24 +231,22 @@ La carte affiche l'état du réseau, les vélos disponibles et les places libres
 station. La liste permet de chercher une station par nom ou numéro et de filtrer
 celles qui ont des vélos ou des places libres.
 
-Depuis la racine du dépôt :
-
 ```bash
-uv run --no-editable velo init  # uniquement si velo init n'a jamais été lancé
-uv run --no-editable interface_web.py
+velo web                # ou « uv run velo web » depuis le dépôt
 ```
 
 Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000) dans un navigateur. Le serveur
 écoute seulement sur cet ordinateur ; garder le terminal ouvert (Ctrl+C pour quitter).
-Si le port est occupé, ajouter `--port 8001` et ouvrir
+Si le port est occupé, lancer `velo web --port 8001` et ouvrir
 [http://127.0.0.1:8001](http://127.0.0.1:8001).
 
 - **Favoris** : cliquer sur l'étoile d'une station pour l'épingler en haut de la liste.
-  Cliquer de nouveau pour la retirer. Les favoris restent enregistrés dans le navigateur
-  utilisé et sont distincts de ceux de la commande `velo favorites`.
+  Cliquer de nouveau pour la retirer. Ce sont les mêmes favoris que ceux de la commande
+  `velo favorites` (fichier `favorites.json`, 10 au maximum).
 - **Données** : `src/velo/web_server.py` réutilise la configuration, les stations enregistrées
   par `velo init` et le client GBFS. Il sert les disponibilités via `/api/stations`,
-  sans écrire dans l'historique.
+  sans écrire dans l'historique, et gère les favoris via `/api/favorites/<id>`
+  (POST pour ajouter, DELETE pour retirer ; refusé si la requête vient d'un autre site).
 - **Affichage** : le navigateur lit cette route toutes les 60 secondes par défaut
   (`dashboard.refresh_seconds`). Le bouton ↻ demande une mise à jour sans recharger
   la page. Leaflet affiche les stations sur le fond de carte OpenStreetMap.
@@ -261,9 +260,10 @@ l'organisation des fichiers.
 ## Tests et qualité
 
 ```bash
-uv run --no-editable pytest                  # tests, sans accès à internet
-uv run --no-editable pytest tests/test_web.py # tests de l'interface web uniquement
-uv run ruff check                            # analyse statique
+uv run pytest                   # tests, sans accès à internet
+uv run pytest tests/test_web.py # tests de l'interface web uniquement
+uv run ruff check               # analyse statique
+uv run ruff format              # mise en forme du code
 ```
 
 Les tests n'appellent jamais le vrai serveur : `requests.Session.get` est remplacé par une

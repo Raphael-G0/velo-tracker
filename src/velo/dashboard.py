@@ -103,9 +103,7 @@ class DashboardState:
                 )
                 for station_id in self.favorites
             ]
-            blocks.append(
-                render_favorites(entries, self.low_bikes, self.low_docks, self.previous)
-            )
+            blocks.append(render_favorites(entries, self.low_bikes, self.low_docks, self.previous))
         else:
             blocks.append(Text("Aucun favori (velo favorites add <id>)."))
         blocks += [
@@ -138,8 +136,9 @@ def run_dashboard(
     donnée, il n'y aurait rien à afficher.
     """
     ticks = 0
-    with Live(state.render(now()), console=console, screen=console.is_terminal,
-              auto_refresh=False) as live:
+    with Live(
+        state.render(now()), console=console, screen=console.is_terminal, auto_refresh=False
+    ) as live:
         while max_ticks is None or ticks < max_ticks:
             current = now()
             if state.next_refresh is not None and current >= state.next_refresh:

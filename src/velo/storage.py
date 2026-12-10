@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import csv
+import functools
 import json
 import logging
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ CSV_COLUMNS = (
     "is_returning",
     "last_reported",
 )
+MAX_FAVORITES = 10
 _HISTORY_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.csv$")
 
 
@@ -48,6 +50,8 @@ def _parse_bool(text: str) -> bool:
     return lowered == "true"
 
 
+# Une même date revient sur chaque ligne d'un relevé (une par station) : on la lit une fois.
+@functools.lru_cache(maxsize=4096)
 def _parse_timestamp(text: str) -> datetime:
     parsed = datetime.fromisoformat(text.strip())
     # On garde le décalage écrit dans le fichier (l'heure locale du relevé) ;
@@ -138,19 +142,46 @@ class NetworkStore:
             return [str(item) for item in content]
         except (OSError, ValueError, TypeError) as exc:
             raise VeloError(
-                f"Fichier des favoris illisible ({path}) : {exc}. "
-                "Corrigez-le ou supprimez-le."
+                f"Fichier des favoris illisible ({path}) : {exc}. Corrigez-le ou supprimez-le."
             ) from exc
 
     def save_favorites(self, favorites: list[str]) -> None:
-        """Enregistre la liste des favoris."""
+        """Enregistre la liste des favoris (fichier complet écrit, puis remplacement)."""
         self.ensure_folders()
+        tmp = self.favorites_path.with_suffix(".json.tmp")
         try:
-            self.favorites_path.write_text(
-                json.dumps(favorites, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            tmp.write_text(json.dumps(favorites, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(self.favorites_path)
         except OSError as exc:
             raise VeloError(f"Impossible d'écrire les favoris : {exc}") from exc
+
+    def add_favorite(self, station_id: str, known: Container[str]) -> list[str]:
+        """Ajoute une station connue aux favoris (terminal et carte web) ; retourne la liste."""
+        favorites = self.load_favorites()
+        if station_id not in known:
+            raise VeloError(
+                f"Identifiant inconnu : {station_id} "
+                "(cherchez-le avec « velo station search <texte> »)."
+            )
+        if station_id in favorites:
+            raise VeloError(f"La station {station_id} est déjà dans les favoris.")
+        if len(favorites) >= MAX_FAVORITES:
+            raise VeloError(
+                f"Les favoris sont pleins ({MAX_FAVORITES} au maximum) : retirez-en un "
+                "avec « velo favorites remove <id> »."
+            )
+        favorites.append(station_id)
+        self.save_favorites(favorites)
+        return favorites
+
+    def remove_favorite(self, station_id: str) -> list[str]:
+        """Retire une station des favoris ; retourne la liste."""
+        favorites = self.load_favorites()
+        if station_id not in favorites:
+            raise VeloError(f"La station {station_id} n'est pas dans les favoris.")
+        favorites.remove(station_id)
+        self.save_favorites(favorites)
+        return favorites
 
     # ------------------------------------------------------------ historique
     def history_files(self) -> list[tuple[date, Path]]:

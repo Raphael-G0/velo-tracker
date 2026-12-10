@@ -99,7 +99,5 @@ def parse_hours(text: str) -> tuple[int, int]:
         raise VeloError(f"Plage horaire invalide : {text!r} (exemple : 7-9).")
     start, end = int(match.group(1)), int(match.group(2))
     if not 0 <= start < end <= 24:
-        raise VeloError(
-            f"Plage horaire invalide : {text!r} (début < fin, entre 0 et 24)."
-        )
+        raise VeloError(f"Plage horaire invalide : {text!r} (début < fin, entre 0 et 24).")
     return start, end

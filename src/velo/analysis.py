@@ -76,9 +76,7 @@ class Alerts:
         return bool(self.out_of_service or self.empty or self.full)
 
 
-def compute_alerts(
-    statuses: Iterable[StationStatus], low_bikes: int, low_docks: int
-) -> Alerts:
+def compute_alerts(statuses: Iterable[StationStatus], low_bikes: int, low_docks: int) -> Alerts:
     """Classe les stations : hors service, vides ou presque, pleines ou presque."""
     alerts = Alerts()
     for status in statuses:

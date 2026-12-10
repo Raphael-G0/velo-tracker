@@ -91,8 +91,9 @@ def render_station(
     low_docks: int,
 ) -> RenderableType:
     """Fiche d'une station (``station show``) : description et état en temps réel."""
-    title = Text(f"{station.station_id} {station.name} - données du {format_dt(when)}",
-                 style="bold")
+    title = Text(
+        f"{station.station_id} {station.name} - données du {format_dt(when)}", style="bold"
+    )
     grid = Table.grid(padding=(0, 3))
     grid.add_column(style="bold")
     grid.add_column()
@@ -125,8 +126,9 @@ def render_favorites(
     previous: Mapping[str, StationStatus] | None = None,
 ) -> Table:
     """Favoris avec leur état ; ``previous`` ajoute l'évolution depuis la dernière mise à jour."""
-    table = _table(("ID", "left"), ("Station", "left"), ("Vélos", "right"),
-                   ("Places", "right"), ("", "left"))
+    table = _table(
+        ("ID", "left"), ("Station", "left"), ("Vélos", "right"), ("Places", "right"), ("", "left")
+    )
     for entry in entries:
         status = entry.status
         if status is None:
@@ -195,8 +197,9 @@ def render_history(network: str, periods: list[Period]) -> RenderableType:
     total = sum(period.snapshots for period in periods)
     plural = "s" if len(periods) > 1 else ""
     title = Text(f"Historique {network} : {len(periods)} période{plural}, {total} relevés")
-    table = _table(("#", "right"), ("Début", "left"), ("Fin", "left"),
-                   ("Durée", "right"), ("Relevés", "right"))
+    table = _table(
+        ("#", "right"), ("Début", "left"), ("Fin", "left"), ("Durée", "right"), ("Relevés", "right")
+    )
     for period in periods:
         table.add_row(
             str(period.number),
@@ -241,8 +244,9 @@ def render_query(result: QueryResult, names: Mapping[str, str]) -> RenderableTyp
         station_label = _group_label("station", result.station_id, names)
         lines.append(Text(f"Station : {station_label}"))
     if result.interrupted:
-        lines.append(Text("Avertissement : la sélection comporte des interruptions.",
-                          style="yellow"))
+        lines.append(
+            Text("Avertissement : la sélection comporte des interruptions.", style="yellow")
+        )
     lines.append(Text(""))
 
     single_station = result.by is None and station_label is not None

@@ -46,8 +46,12 @@ def test_labels():
     assert labels == ["", "vide", "pleine", "presque vide", "hors service"]
 
 
-STATIONS = [Station("1", "Solférino"), Station("2", "Gare Lille Flandres"),
-            Station("3", "République Beaux Arts"), Station("4", "Lille Grand Palais")]
+STATIONS = [
+    Station("1", "Solférino"),
+    Station("2", "Gare Lille Flandres"),
+    Station("3", "République Beaux Arts"),
+    Station("4", "Lille Grand Palais"),
+]
 
 
 @pytest.mark.parametrize(

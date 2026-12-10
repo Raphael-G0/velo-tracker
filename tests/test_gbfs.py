@@ -16,8 +16,12 @@ from velo.gbfs import GbfsClient, parse_feed_index, parse_snapshot, parse_statio
 def test_feed_index_v2_real():
     urls = parse_feed_index(load_feed("gbfs"))
     assert urls["station_status"] == f"{FEED_BASE}station_status.json"
-    assert set(urls) == {"station_information", "system_information", "station_status",
-                         "vehicle_types"}
+    assert set(urls) == {
+        "station_information",
+        "system_information",
+        "station_status",
+        "vehicle_types",
+    }
 
 
 def test_feed_index_v3():
@@ -38,9 +42,18 @@ def test_stations_real():
 
 
 def test_stations_v3_localized_name():
-    raw = {"data": {"stations": [
-        {"station_id": "1", "name": [{"text": "Gare", "language": "fr"}], "lat": 1, "lon": 2},
-    ]}}
+    raw = {
+        "data": {
+            "stations": [
+                {
+                    "station_id": "1",
+                    "name": [{"text": "Gare", "language": "fr"}],
+                    "lat": 1,
+                    "lon": 2,
+                },
+            ]
+        }
+    }
     assert parse_stations(raw)[0].name == "Gare"
 
 
@@ -67,10 +80,19 @@ def test_snapshot_skips_invalid_rows(caplog):
 def test_snapshot_v3_fields():
     raw = {
         "last_updated": "2026-11-30T17:45:00+01:00",
-        "data": {"stations": [{"station_id": "a", "num_vehicles_available": 4,
-                               "num_docks_available": 6, "is_installed": True,
-                               "is_renting": True, "is_returning": True,
-                               "last_reported": "2026-11-30T17:44:00+01:00"}]},
+        "data": {
+            "stations": [
+                {
+                    "station_id": "a",
+                    "num_vehicles_available": 4,
+                    "num_docks_available": 6,
+                    "is_installed": True,
+                    "is_renting": True,
+                    "is_returning": True,
+                    "last_reported": "2026-11-30T17:44:00+01:00",
+                }
+            ]
+        },
     }
     status = parse_snapshot(raw).statuses[0]
     assert (status.bikes, status.docks) == (4, 6)

@@ -11,30 +11,50 @@ const clock = new Intl.DateTimeFormat("fr-FR", {
 });
 let stations = [], filter = "all", selected = null, map, layer, markers = new Map(), listButtons = new Map();
 let busy = false, timer, first = true;
-const favoriteKey = "velo-tracker:favorites:v1";
-let favorites = readFavorites();
+// Favoris partagés avec le terminal (favorites.json) ; l'ancienne clé du navigateur est migrée.
+const legacyKey = "velo-tracker:favorites:v1";
+let favorites = new Set();
 
-function readFavorites() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
-    return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
+function notifyFavorite(message) {
+  $("favorite-notice").textContent = message;
+  $("favorite-notice").hidden = !message;
 }
 
-function toggleFavorite(id) {
+async function sendFavorite(id, wanted) {
+  const response = await fetch("/api/favorites/" + encodeURIComponent(id), {
+    method: wanted ? "POST" : "DELETE", cache: "no-store",
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Favori non enregistré.");
+  favorites = new Set(data.favorites);
+}
+
+async function toggleFavorite(id) {
   const key = String(id);
   const added = !favorites.has(key);
-  if (added) favorites.add(key);
-  else favorites.delete(key);
   try {
-    localStorage.setItem(favoriteKey, JSON.stringify([...favorites]));
-  } catch {
-    $("favorite-notice").textContent = "Le navigateur bloque la sauvegarde. Les favoris restent disponibles pour cet onglet seulement.";
-    $("favorite-notice").hidden = false;
+    await sendFavorite(key, added);
+    notifyFavorite("");
+  } catch (error) {
+    notifyFavorite(error.message);
   }
-  draw(true, added);
+  draw(true, added && favorites.has(key));
+}
+
+async function migrateLegacyFavorites() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(legacyKey) || "[]");
+  } catch {
+    return;
+  }
+  if (!Array.isArray(saved)) return;
+  for (const id of saved) {
+    if (typeof id === "string" && !favorites.has(id)) {
+      try { await sendFavorite(id, true); } catch { /* station inconnue ou favoris pleins */ }
+    }
+  }
+  try { localStorage.removeItem(legacyKey); } catch { /* stockage bloqué : rien à migrer */ }
 }
 
 function el(tag, text, cls) {
@@ -195,6 +215,8 @@ async function refresh() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     stations = data.stations;
+    favorites = new Set(data.favorites || []);
+    if (first) await migrateLegacyFavorites();
     delay = data.refreshSeconds || 60;
     const date = new Date(data.updatedAt);
     const when = Number.isFinite(+date) ? clock.format(date) : "heure inconnue";
@@ -221,12 +243,6 @@ async function refresh() {
 
 $("refresh").addEventListener("click", refresh);
 $("search").addEventListener("input", () => draw());
-window.addEventListener("storage", event => {
-  if (event.key === favoriteKey || event.key === null) {
-    favorites = readFavorites();
-    draw(true);
-  }
-});
 for (const button of document.querySelectorAll("[data-filter]")) {
   button.addEventListener("click", () => {
     filter = button.dataset.filter;

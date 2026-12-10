@@ -46,8 +46,12 @@ class FakeApi:
 
     def __init__(self) -> None:
         self.feeds: dict[str, Any] = {DEFAULT_GBFS_URL: load_feed("gbfs")}
-        for name in ("system_information", "station_information", "station_status",
-                     "vehicle_types"):
+        for name in (
+            "system_information",
+            "station_information",
+            "station_status",
+            "vehicle_types",
+        ):
             self.feeds[f"{FEED_BASE}{name}.json"] = load_feed(name)
         self.calls: list[str] = []
         self.offline = False

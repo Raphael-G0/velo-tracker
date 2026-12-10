@@ -1,8 +1,10 @@
 """Tests du serveur web local."""
+
 import base64
 import hashlib
 import json
 import re
+import tempfile
 import threading
 import unittest
 from datetime import UTC, datetime
@@ -11,24 +13,32 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from velo.errors import NetworkError
 from velo.models import Snapshot, Station, StationStatus
-from velo.web_server import Network, handler
-
-ASSET_ROOT = Path(__file__).resolve().parents[1] / "web"
+from velo.storage import NetworkStore
+from velo.web_server import ASSET_ROOT, Network, handler
 
 
 class WebTests(unittest.TestCase):
     def setUp(self):
-        cfg = SimpleNamespace(network_name="V’Lille", low_bikes=2, low_docks=2, dashboard_refresh_seconds=60)
-        stations = {"42": Station("42", "Place Philippe Lebon", 50.63, 3.06, 10),
-                    "43": Station("43", "Gare", 50.64, 3.07, 15)}
-        statuses = (StationStatus("42", 10, 0, True, True, True),
-                    StationStatus("43", 0, 15, False, False, False))
+        cfg = SimpleNamespace(
+            network_name="V’Lille", low_bikes=2, low_docks=2, dashboard_refresh_seconds=60
+        )
+        stations = {
+            "42": Station("42", "Place Philippe Lebon", 50.63, 3.06, 10),
+            "43": Station("43", "Gare", 50.64, 3.07, 15),
+        }
+        statuses = (
+            StationStatus("42", 10, 0, True, True, True),
+            StationStatus("43", 0, 15, False, False, False),
+        )
         self.raw = Snapshot(datetime.now(UTC), statuses)
-        self.store = SimpleNamespace(load_stations=lambda: stations)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = NetworkStore(Path(tmp.name), "V'Lille")
+        self.store.load_stations = lambda: stations
         self.client = SimpleNamespace(fetch_snapshot=lambda: self.raw)
         self.net = Network(cfg, self.store, self.client)
 
@@ -69,11 +79,16 @@ class WebTests(unittest.TestCase):
                     self.assertIsNotNone(match, path)
                     digest = match.group(1)
                     for crlf in (False, True):
-                        with self.subTest(asset=name, crlf=crlf), patch.object(
-                            Path, "read_bytes", windows_bytes if crlf else read_bytes
-                        ), urlopen(base + path, timeout=4) as response:
+                        with (
+                            self.subTest(asset=name, crlf=crlf),
+                            patch.object(Path, "read_bytes", windows_bytes if crlf else read_bytes),
+                            urlopen(base + path, timeout=4) as response,
+                        ):
                             self.assertEqual(response.headers.get_content_type(), mime)
-                            self.assertEqual(base64.b64encode(hashlib.sha256(response.read()).digest()).decode(), digest)
+                            self.assertEqual(
+                                base64.b64encode(hashlib.sha256(response.read()).digest()).decode(),
+                                digest,
+                            )
             finally:
                 server.shutdown()
                 t.join()
@@ -84,7 +99,11 @@ class WebTests(unittest.TestCase):
             t.start()
             base = f"http://127.0.0.1:{server.server_port}"
             try:
-                for path, target in [("/", "Trouve ton prochain vélo"), ("/app.js", "api/stations"), ("/style.css", "--ink")]:
+                for path, target in [
+                    ("/", "Trouve ton prochain vélo"),
+                    ("/app.js", "api/stations"),
+                    ("/style.css", "--ink"),
+                ]:
                     with urlopen(base + path, timeout=4) as response:
                         self.assertIn(target, response.read().decode())
                 with urlopen(base + "/api/stations", timeout=4) as response:
@@ -93,6 +112,43 @@ class WebTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as e:
                     urlopen(base + "/pyproject.toml", timeout=4)
                 self.assertEqual(e.exception.code, 404)
+            finally:
+                server.shutdown()
+                t.join()
+
+    def test_favorites_are_shared_with_the_terminal(self):
+        self.store.save_favorites(["43"])  # ajouté avec « velo favorites add 43 »
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler(self.net)) as server:
+            t = threading.Thread(target=server.serve_forever)
+            t.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+
+            def send(method, station_id, origin=None):
+                request = Request(f"{base}/api/favorites/{station_id}", method=method)
+                if origin:
+                    request.add_header("Origin", origin)
+                return urlopen(request, timeout=4)
+
+            try:
+                with urlopen(base + "/api/stations", timeout=4) as response:
+                    self.assertEqual(json.load(response)["favorites"], ["43"])
+                with send("POST", "42", origin=base) as response:
+                    self.assertEqual(json.load(response)["favorites"], ["43", "42"])
+                with send("DELETE", "43") as response:
+                    self.assertEqual(json.load(response)["favorites"], ["42"])
+                self.assertEqual(self.store.load_favorites(), ["42"])
+                for method, station_id, origin, code in [
+                    ("POST", "999", None, 400),  # station inconnue
+                    ("DELETE", "43", None, 400),  # pas dans les favoris
+                    ("POST", "43", "http://evil.example", 403),  # autre site
+                ]:
+                    with (
+                        self.subTest(method=method, station=station_id),
+                        self.assertRaises(HTTPError) as e,
+                    ):
+                        send(method, station_id, origin)
+                    self.assertEqual(e.exception.code, code)
+                self.assertEqual(self.store.load_favorites(), ["42"])
             finally:
                 server.shutdown()
                 t.join()

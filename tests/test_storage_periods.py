@@ -90,9 +90,14 @@ def test_collect_loop_stops_at_deadline(tmp_path, api):
         clock[0] += timedelta(seconds=seconds)
         feed["last_updated"] += int(seconds)
 
-    result = collect(store, GbfsClient(DEFAULT_GBFS_URL), 60,
-                     deadline=clock[0] + timedelta(minutes=3),
-                     sleep=fake_sleep, now=lambda: clock[0])
+    result = collect(
+        store,
+        GbfsClient(DEFAULT_GBFS_URL),
+        60,
+        deadline=clock[0] + timedelta(minutes=3),
+        sleep=fake_sleep,
+        now=lambda: clock[0],
+    )
     assert result.recorded == 4  # 10:00, 10:01, 10:02, 10:03
 
 
@@ -106,7 +111,12 @@ def test_collect_survives_network_error(tmp_path, api):
         calls["n"] += 1
         api.offline = calls["n"] == 1  # coupure pendant le 2e relevé seulement
 
-    result = collect(store, GbfsClient(DEFAULT_GBFS_URL), 60,
-                     deadline=clock[0] + timedelta(minutes=2),
-                     sleep=fake_sleep, now=lambda: clock[0])
+    result = collect(
+        store,
+        GbfsClient(DEFAULT_GBFS_URL),
+        60,
+        deadline=clock[0] + timedelta(minutes=2),
+        sleep=fake_sleep,
+        now=lambda: clock[0],
+    )
     assert result.recorded == 1  # le 3e relevé a le même last_updated que le 1er
