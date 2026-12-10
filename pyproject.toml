@@ -27,3 +27,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.uv]
+# Rebuild the local wheel when Python code changes, including with --no-editable.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]

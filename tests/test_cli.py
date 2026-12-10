@@ -91,6 +91,11 @@ def test_collect_once_then_history(initialized, capsys):
     assert "1 période, 1 relevés" in capsys.readouterr().out
 
 
+def test_history_rejects_reversed_dates(initialized, capsys):
+    assert main(["history", "--from", "2026-11-07", "--to", "2026-11-02"]) == 1
+    assert "--from doit précéder --to." in capsys.readouterr().err
+
+
 def test_query_and_no_data(initialized, capsys):
     shutil.copytree(HISTORY_DIR, initialized["data"] / "vlille" / "history",
                     dirs_exist_ok=True)

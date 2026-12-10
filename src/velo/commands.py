@@ -309,6 +309,8 @@ def cmd_history(args: argparse.Namespace, config: Config) -> int:
     store, _ = _open(config)
     first = parse_date(args.date_from) if args.date_from else None
     last = parse_date(args.date_to) if args.date_to else None
+    if first and last and first > last:
+        raise VeloError("--from doit précéder --to.")
     periods = _periods(store, config)
     if not periods:
         console.print("Aucun historique enregistré : lancez « velo collect ».")

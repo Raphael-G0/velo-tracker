@@ -84,7 +84,7 @@ class WebTests(unittest.TestCase):
             t.start()
             base = f"http://127.0.0.1:{server.server_port}"
             try:
-                for path, target in [("/", "Trouve ton prochain vélo"), ("/app.js", "api/stations"), ("/style.css", "--ink")]:
+                for path, target in [("/", 'id="search"'), ("/app.js", "api/stations"), ("/style.css", "--ink")]:
                     with urlopen(base + path, timeout=4) as response:
                         self.assertIn(target, response.read().decode())
                 with urlopen(base + "/api/stations", timeout=4) as response:
