@@ -102,7 +102,13 @@ class Network:
             if station is None:
                 continue
             lat, lon = station.lat, station.lon
-            if lat is None or lon is None or not (math.isfinite(lat) and math.isfinite(lon)) or abs(lat) > 90 or abs(lon) > 180:
+            if (
+                lat is None
+                or lon is None
+                or not (math.isfinite(lat) and math.isfinite(lon))
+                or abs(lat) > 90
+                or abs(lon) > 180
+            ):
                 lat = lon = None
             label = station_label(item, self.config.low_bikes, self.config.low_docks)
             rows.append(

@@ -30,3 +30,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
+
+[tool.uv]
+# Reconstruit le paquet local quand le code ou la page web change (même avec --no-editable).
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }, { file = "src/velo/web/**/*" }]

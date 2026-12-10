@@ -8,7 +8,20 @@ du flux ouvert au standard [GBFS](https://gbfs.org/) publié par Ilévia. Une
 Projet du module « Langage Interprété », ISEN Lille.
 Auteurs : Raphael-G0, estebanppr, thomasroger247.
 
-## Installation
+## Lancer la carte dans VS Code
+
+Ouvrir le dossier du dépôt dans VS Code, puis son terminal intégré. Avec
+[uv](https://docs.astral.sh/uv/) installé :
+
+```bash
+uv run --no-editable velo init  # à faire une fois
+uv run --no-editable velo web
+```
+
+Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000). Pour relancer la carte,
+seule la deuxième commande est nécessaire. Ctrl+C arrête le serveur.
+
+## Installation de la commande `velo`
 
 ### 1. Installer uv
 
@@ -96,8 +109,10 @@ Options de sélection de `query` : `--date`, `--from`/`--to` (date ou date et he
 des jours : `lun mar ...`), `--hours 7-9`, `--station <id>`. Regroupements :
 `--by station|hour|weekday|day`.
 
-Une erreur prévisible (pas de réseau, configuration invalide, option incorrecte, aucune
-donnée) affiche un message clair et rend un code de sortie non nul, sans trace Python.
+Les erreurs bloquantes (configuration invalide, option incorrecte…) renvoient un
+code non nul, sans trace Python. Si `velo init` démarre hors ligne, il crée quand
+même la configuration, mais ne télécharge pas les stations. Lancer `velo refresh`
+quand la connexion revient.
 
 ## Configuration et fichiers
 
@@ -227,35 +242,12 @@ d'erreur réseau, les dernières données restent affichées avec un message.
 
 ### Interface web
 
-La carte affiche l'état du réseau, les vélos disponibles et les places libres par
-station. La liste permet de chercher une station par nom ou numéro et de filtrer
-celles qui ont des vélos ou des places libres.
+La carte permet de chercher une station par nom ou numéro et de filtrer celles
+qui ont des vélos ou des places libres. Cliquer sur l’étoile pour épingler une
+station ; ce sont les mêmes favoris que `velo favorites` (10 au maximum).
 
-```bash
-velo web                # ou « uv run velo web » depuis le dépôt
-```
-
-Ouvrir [http://127.0.0.1:8000](http://127.0.0.1:8000) dans un navigateur. Le serveur
-écoute seulement sur cet ordinateur ; garder le terminal ouvert (Ctrl+C pour quitter).
-Si le port est occupé, lancer `velo web --port 8001` et ouvrir
-[http://127.0.0.1:8001](http://127.0.0.1:8001).
-
-- **Favoris** : cliquer sur l'étoile d'une station pour l'épingler en haut de la liste.
-  Cliquer de nouveau pour la retirer. Ce sont les mêmes favoris que ceux de la commande
-  `velo favorites` (fichier `favorites.json`, 10 au maximum).
-- **Données** : `src/velo/web_server.py` réutilise la configuration, les stations enregistrées
-  par `velo init` et le client GBFS. Il sert les disponibilités via `/api/stations`,
-  sans écrire dans l'historique, et gère les favoris via `/api/favorites/<id>`
-  (POST pour ajouter, DELETE pour retirer ; refusé si la requête vient d'un autre site).
-- **Affichage** : le navigateur lit cette route toutes les 60 secondes par défaut
-  (`dashboard.refresh_seconds`). Le bouton ↻ demande une mise à jour sans recharger
-  la page. Leaflet affiche les stations sur le fond de carte OpenStreetMap.
-- **Coupure réseau** : si le flux Ilévia ne répond plus, le dernier relevé disponible
-  reste affiché avec un avertissement. Si le fond de carte ne charge pas, la liste
-  et la recherche restent utilisables.
-
-Voir le [guide de l'interface web](docs/interface-web.md) pour le dépannage et
-l'organisation des fichiers.
+Voir le [guide de l’interface web](docs/interface-web.md) pour le dépannage et
+l’organisation des fichiers.
 
 ## Tests et qualité
 

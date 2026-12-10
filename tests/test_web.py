@@ -100,7 +100,7 @@ class WebTests(unittest.TestCase):
             base = f"http://127.0.0.1:{server.server_port}"
             try:
                 for path, target in [
-                    ("/", "Trouve ton prochain vélo"),
+                    ("/", 'id="search"'),
                     ("/app.js", "api/stations"),
                     ("/style.css", "--ink"),
                 ]:
